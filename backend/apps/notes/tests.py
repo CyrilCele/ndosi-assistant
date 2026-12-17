@@ -1,7 +1,12 @@
+from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
+
+from apps.notes.models import Note
+from apps.tasks.models import Task
 
 from .models import Note
 
@@ -125,3 +130,164 @@ class NotesAPITests(APITestCase):
         response = self.client.get(self.list_url)
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+class NoteApprovalTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.user = User.objects.create_user(
+            email="approval@example.com",
+            password="StrongPassword123!",
+        )
+        self.client.force_authenticate(user=self.user)
+
+        self.note = Note.objects.create(
+            user=self.user,
+            title="Project meeting",
+            original_content=(
+                "Sarah will prepare the project proposal by Friday."
+            ),
+            summary="Project proposal needs preparation.",
+            processing_status=Note.ProcessingStatus.COMPLETED,
+            suggested_tasks=[
+                {
+                    "title": "Prepare project proposal",
+                    "description": "Draft the proposal.",
+                    "owner": "Sarah",
+                    "due_date": None,
+                    "priority": "high",
+                    "source_excerpt": (
+                        "Sarah will prepare the project proposal by Friday."
+                    ),
+                }
+            ],
+        )
+
+        self.url = f"/api/notes/{self.note.id}/approve/"
+
+    def test_approve_note_creates_tasks(self):
+        response = self.client.post(self.url, {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["created_task_count"], 1)
+        self.assertEqual(Task.objects.filter(note=self.note).count(), 1)
+
+        self.note.refresh_from_db()
+        self.assertEqual(
+            self.note.processing_status,
+            Note.ProcessingStatus.APPROVED,
+        )
+
+    def test_approval_uses_edited_suggestions(self):
+        payload = {
+            "suggested_tasks": [
+                {
+                    "title": "Review final proposal",
+                    "description": "Review and approve the draft.",
+                    "owner": "David",
+                    "priority": "urgent",
+                    "source_excerpt": (
+                        "Sarah will prepare the project proposal by Friday."
+                    ),
+                }
+            ]
+        }
+
+        response = self.client.post(
+            self.url,
+            payload,
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        task = Task.objects.get(note=self.note)
+        self.assertEqual(task.title, "Review final proposal")
+        self.assertEqual(task.owner, "David")
+        self.assertEqual(task.priority, Task.Priority.URGENT)
+
+    def test_empty_suggestions_approve_without_creating_tasks(self):
+        response = self.client.post(
+            self.url,
+            {"suggested_tasks": []},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["created_task_count"], 0)
+        self.assertEqual(Task.objects.filter(note=self.note).count(), 0)
+
+    def test_invalid_source_excerpt_rejected(self):
+        response = self.client.post(
+            self.url,
+            {
+                "suggested_tasks": [
+                    {
+                        "title": "Invented task",
+                        "source_excerpt": "This text is not in the note.",
+                    }
+                ]
+            },
+            format="json",
+        )
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertEqual(Task.objects.filter(note=self.note).count(), 0)
+
+        self.note.refresh_from_db()
+        self.assertEqual(
+            self.note.processing_status,
+            Note.ProcessingStatus.COMPLETED,
+        )
+
+    def test_duplicate_approval_is_rejected(self):
+        first_response = self.client.post(self.url, {}, format="json")
+        second_response = self.client.post(self.url, {}, format="json")
+
+        self.assertEqual(
+            first_response.status_code,
+            status.HTTP_201_CREATED,
+        )
+        self.assertEqual(
+            second_response.status_code,
+            status.HTTP_409_CONFLICT,
+        )
+        self.assertEqual(Task.objects.filter(note=self.note).count(), 1)
+
+    def test_cannot_approve_another_users_note(self):
+        User = get_user_model()
+        other_user = User.objects.create_user(
+            email="other@example.com",
+            password="StrongPassword123!",
+        )
+
+        other_note = Note.objects.create(
+            user=other_user,
+            title="Private note",
+            original_content="Private content.",
+            processing_status=Note.ProcessingStatus.COMPLETED,
+        )
+
+        response = self.client.post(
+            f"/api/notes/{other_note.id}/approve/",
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    @patch("apps.notes.views.Task.objects.create")
+    def test_task_creation_failure_does_not_approve_note(self, mock_create):
+        mock_create.side_effect = RuntimeError("Database failure")
+
+        with self.assertRaises(RuntimeError):
+            self.client.post(self.url, {}, format="json")
+
+        self.note.refresh_from_db()
+        self.assertEqual(
+            self.note.processing_status,
+            Note.ProcessingStatus.COMPLETED,
+        )

@@ -7,6 +7,7 @@ class Note(models.Model):
         PENDING = "pending", "Pending"
         PROCESSING = "processing", "Processing"
         COMPLETED = "completed", "Completed"
+        APPROVED = "approved", "Approved"
         FAILED = "failed", "Failed"
 
     user = models.ForeignKey(
@@ -18,6 +19,7 @@ class Note(models.Model):
     original_content = models.TextField()
     summary = models.TextField(blank=True)
     decisions = models.JSONField(default=list, blank=True)
+    suggested_tasks = models.JSONField(default=list, blank=True)
     processing_status = models.CharField(
         max_length=20,
         choices=ProcessingStatus.choices,

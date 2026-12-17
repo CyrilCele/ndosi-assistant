@@ -44,11 +44,16 @@ class ProcessNoteView(APIView):
 
             note.summary = result.summary
             note.decisions = result.decisions
+            note.suggested_tasks = [
+                task.model_dump(mode="json")
+                for task in result.suggested_tasks
+            ]
             note.processing_status = Note.ProcessingStatus.COMPLETED
             note.save(
                 update_fields=[
                     "summary",
                     "decisions",
+                    "suggested_tasks",
                     "processing_status",
                     "updated_at",
                 ]
@@ -64,10 +69,7 @@ class ProcessNoteView(APIView):
             return Response(
                 {
                     "note": NoteSerializer(note).data,
-                    "suggested_tasks": [
-                        task.model_dump(mode="json")
-                        for task in result.suggested_tasks
-                    ],
+                    "suggested_tasks": note.suggested_tasks,
                     "approval_required": True,
                 },
                 status=status.HTTP_201_CREATED,
