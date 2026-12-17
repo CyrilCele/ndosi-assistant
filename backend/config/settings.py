@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "apps.notes",
     "apps.tasks",
     "apps.ai_processing",
+    "apps.dashboard",
 ]
 
 MIDDLEWARE = [

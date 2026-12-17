@@ -6,4 +6,5 @@ urlpatterns = [
     path("api/auth/", include("apps.accounts.urls")),
     path("api/notes/", include("apps.notes.urls")),
     path("api/tasks/", include("apps.tasks.urls")),
+    path("api/dashboard/", include("apps.dashboard.urls")),
 ]
