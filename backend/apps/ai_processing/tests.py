@@ -1,3 +1,170 @@
-from django.test import TestCase
 
-# Create your tests here.
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from apps.ai_processing.models import AIProcessingLog
+from apps.ai_processing.schemas import AIExtractionResult, SuggestedTask
+from apps.notes.models import Note
+from apps.tasks.models import Task
+
+
+User = get_user_model()
+
+
+class ProcessNoteAPITests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="developer@example.com",
+            password="StrongPassword123!",
+        )
+        self.client.force_authenticate(user=self.user)
+        self.url = reverse("notes-process")
+
+        self.content = (
+            "Team meeting: Thabo will prepare the project proposal "
+            "by Friday. We agreed to review the proposal next week."
+        )
+
+    def make_result(self):
+        return AIExtractionResult(
+            summary="The team discussed the project proposal.",
+            decisions=["The proposal will be reviewed next week."],
+            suggested_tasks=[
+                SuggestedTask(
+                    title="Prepare the project proposal",
+                    description="Prepare the proposal for team review.",
+                    owner="Thabo",
+                    due_date=None,
+                    priority="medium",
+                    source_excerpt="Thabo will prepare the project proposal",
+                ),
+                SuggestedTask(
+                    title="Review the proposal",
+                    description="Review the completed project proposal.",
+                    owner="Unknown Person",
+                    due_date=None,
+                    priority="medium",
+                    source_excerpt="review the proposal next week",
+                ),
+            ],
+        )
+
+    @patch("apps.ai_processing.views.extract_note_content")
+    def test_successful_processing_requires_approval(self, mock_extract):
+        mock_extract.return_value = self.make_result()
+
+        response = self.client.post(
+            self.url,
+            {
+                "title": "Team meeting",
+                "original_content": self.content,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(response.data["approval_required"])
+        self.assertEqual(response.data["note"]["summary"],
+                         "The team discussed the project proposal.")
+        self.assertEqual(len(response.data["suggested_tasks"]), 2)
+
+        # The owner must appear in the original source.
+        suggestions = response.data["suggested_tasks"]
+        self.assertEqual(suggestions[0]["owner"], "Thabo")
+        self.assertIsNone(suggestions[1]["owner"])
+
+        # Suggestions must not become saved tasks automatically.
+        self.assertEqual(Task.objects.count(), 0)
+
+        note = Note.objects.get(user=self.user)
+        self.assertEqual(note.processing_status, Note.ProcessingStatus.COMPLETED)
+        self.assertEqual(note.decisions, [
+            "The proposal will be reviewed next week."
+        ])
+
+        self.assertTrue(
+            AIProcessingLog.objects.filter(
+                user=self.user,
+                note=note,
+                processing_status=AIProcessingLog.ProcessingStatus.SUCCESS,
+            ).exists()
+        )
+
+    @patch("apps.ai_processing.views.extract_note_content")
+    def test_unverifiable_source_excerpt_fails_processing(self, mock_extract):
+        result = self.make_result()
+        result.suggested_tasks[0].source_excerpt = "This text is not in the note."
+        mock_extract.return_value = result
+
+        response = self.client.post(
+            self.url,
+            {
+                "title": "Team meeting",
+                "original_content": self.content,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+
+        note = Note.objects.get(user=self.user)
+        self.assertEqual(note.processing_status, Note.ProcessingStatus.FAILED)
+
+        self.assertTrue(
+            AIProcessingLog.objects.filter(
+                note=note,
+                processing_status=AIProcessingLog.ProcessingStatus.FAILED,
+            ).exists()
+        )
+
+    @patch("apps.ai_processing.views.extract_note_content")
+    def test_gemini_error_is_handled(self, mock_extract):
+        mock_extract.side_effect = RuntimeError("Gemini unavailable")
+
+        response = self.client.post(
+            self.url,
+            {
+                "title": "Team meeting",
+                "original_content": self.content,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(Note.objects.count(), 1)
+        self.assertEqual(AIProcessingLog.objects.count(), 1)
+
+    def test_processing_requires_authentication(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.post(
+            self.url,
+            {
+                "title": "Team meeting",
+                "original_content": self.content,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(Note.objects.count(), 0)
+
+    def test_invalid_note_content_is_rejected(self):
+        response = self.client.post(
+            self.url,
+            {
+                "title": "Short note",
+                "original_content": "Too short",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Note.objects.count(), 0)
+        self.assertEqual(AIProcessingLog.objects.count(), 0)
+
