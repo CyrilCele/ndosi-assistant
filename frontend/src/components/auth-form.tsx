@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { login, register, saveAuthTokens } from "@/lib/api";
+import { useAuth } from "@/components/auth-provider";
 
 type AuthFormProps = {
   mode: "login" | "register";
@@ -11,6 +12,7 @@ type AuthFormProps = {
 
 export default function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
+  const { completeLogin } = useAuth();
   const isRegister = mode === "register";
 
   const [email, setEmail] = useState("");
@@ -36,6 +38,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
         : await login(email, password);
 
       saveAuthTokens(result);
+      completeLogin();
       router.push("/");
       router.refresh();
     } catch (err) {

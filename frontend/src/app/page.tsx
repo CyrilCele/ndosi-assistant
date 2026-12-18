@@ -1,5 +1,5 @@
-
 import Link from "next/link";
+import LogoutButton from "@/components/logout-button";
 
 const stats = [
   {
@@ -77,23 +77,61 @@ const notes = [
   },
 ];
 
-function Icon({
-  name,
-  size = 20,
-}: {
-  name: string;
-  size?: number;
-}) {
+function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
-    dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /></>,
-    notes: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></>,
-    tasks: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="m7 12 3 3 7-7" /></>,
-    settings: <><circle cx="12" cy="12" r="3" /><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-1.8L6.9 12l1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 1.9Z" /></>,
-    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
-    bell: <><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" /></>,
-    arrow: <><path d="M7 17 17 7M7 7h10v10" /></>,
-    plus: <><path d="M12 5v14M5 12h14" /></>,
-    sparkle: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" /><path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z" /></>,
+    dashboard: (
+      <>
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      </>
+    ),
+    notes: (
+      <>
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <path d="M14 2v6h6M8 13h8M8 17h8" />
+      </>
+    ),
+    tasks: (
+      <>
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <path d="m7 12 3 3 7-7" />
+      </>
+    ),
+    settings: (
+      <>
+        <circle cx="12" cy="12" r="3" />
+        <path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-1.8L6.9 12l1.4-2.4 1.7.7a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 1.9Z" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-4-4" />
+      </>
+    ),
+    bell: (
+      <>
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+      </>
+    ),
+    arrow: (
+      <>
+        <path d="M7 17 17 7M7 7h10v10" />
+      </>
+    ),
+    plus: (
+      <>
+        <path d="M12 5v14M5 12h14" />
+      </>
+    ),
+    sparkle: (
+      <>
+        <path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z" />
+        <path d="m19 14 1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z" />
+      </>
+    ),
   };
 
   return (
@@ -177,7 +215,8 @@ export default function Home() {
           <SidebarLink icon="settings" label="Settings" href="/settings" />
 
           <div className="mt-5 flex items-center gap-3 border-t border-white/10 px-2 pt-5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-400 text-sm font-semibold">
+            <LogoutButton />
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-sm font-semibold text-violet-700">
               U
             </div>
             <div>
@@ -248,7 +287,9 @@ export default function Home() {
               >
                 <div className="flex items-center justify-between">
                   <p className="text-sm text-slate-500">{stat.label}</p>
-                  <span className={`flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold ${stat.color}`}>
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold ${stat.color}`}
+                  >
                     {stat.icon}
                   </span>
                 </div>
@@ -272,8 +313,8 @@ export default function Home() {
                 </h2>
                 <p className="mt-3 text-sm leading-6 text-slate-300">
                   Drop in your meeting notes, ideas or transcripts. Let AI
-                  organise the important details while you stay in control
-                  of every decision.
+                  organise the important details while you stay in control of
+                  every decision.
                 </p>
               </div>
               <Link
@@ -320,7 +361,9 @@ export default function Home() {
                     </div>
                     <div className="flex items-center gap-3 pl-8 sm:pl-0">
                       <span className="text-xs text-slate-500">{task.due}</span>
-                      <span className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${task.color}`}>
+                      <span
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${task.color}`}
+                      >
                         {task.priority}
                       </span>
                     </div>
@@ -355,10 +398,10 @@ export default function Home() {
                       <p className="truncate text-sm font-medium">
                         {note.title}
                       </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        {note.date}
-                      </p>
-                      <span className={`mt-2 inline-flex rounded-lg px-2 py-1 text-[10px] font-semibold ${note.color}`}>
+                      <p className="mt-1 text-xs text-slate-400">{note.date}</p>
+                      <span
+                        className={`mt-2 inline-flex rounded-lg px-2 py-1 text-[10px] font-semibold ${note.color}`}
+                      >
                         {note.status}
                       </span>
                     </div>
