@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import AppShell from "@/components/app-shell";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api";
 
@@ -159,23 +159,12 @@ export default function NotesPage() {
   }
 
   return (
-    <div className="min-h-screen">
-      <header className="flex h-[76px] items-center justify-between border-b border-[#e9ebf2] bg-white px-5 sm:px-8">
-        <div>
-          <Link
-            href="/"
-            className="text-sm text-slate-500 hover:text-violet-600"
-          >
-            Workspace / Overview
-          </Link>
-          <h1 className="font-semibold">My notes</h1>
-        </div>
-        <Link href="/" className="text-sm font-medium text-violet-600">
-          Back to dashboard
-        </Link>
-      </header>
+    <AppShell title="My notes">
+      <div className="mx-auto max-w-6xl space-y-8 px-5 py-8 sm:px-8 lg:px-10">
 
-      <main className="mx-auto max-w-6xl space-y-8 px-5 py-8 sm:px-8">
+
+
+
         <section>
           <p className="text-sm font-semibold text-violet-600">
             AI-POWERED NOTE PROCESSING
@@ -540,7 +529,7 @@ export default function NotesPage() {
             )}
           </div>
         </section>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }
