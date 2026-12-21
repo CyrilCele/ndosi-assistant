@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import AppShell from "@/components/app-shell";
 import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "@/lib/api";
 
@@ -220,27 +221,12 @@ export default function TasksPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8f9fc]">
-      <header className="flex h-[76px] items-center justify-between border-b border-[#e9ebf2] bg-white px-5 sm:px-8">
-        <Link
-          href="/"
-          className="text-lg font-bold tracking-tight text-[#182033]"
-        >
-          ndosi <span className="text-violet-600">assistant</span>
-        </Link>
+    <AppShell title="My tasks">
+      <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
 
-        <nav className="flex items-center gap-5 text-sm font-medium text-slate-500">
-          <Link href="/" className="hover:text-violet-600">
-            Overview
-          </Link>
-          <Link href="/notes" className="hover:text-violet-600">
-            My notes
-          </Link>
-          <span className="text-violet-600">My tasks</span>
-        </nav>
-      </header>
 
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:py-10">
+
+
         <section className="mb-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
             <p className="mb-2 text-sm font-medium text-violet-600">
@@ -659,7 +645,7 @@ export default function TasksPage() {
             Process another note →
           </Link>
         </div>
-      </main>
-    </div>
+      </div>
+    </AppShell>
   );
 }
