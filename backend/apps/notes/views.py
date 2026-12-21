@@ -84,7 +84,18 @@ class ApproveNoteView(APIView):
                 )
                 created_tasks.append(task)
 
-            note.suggested_tasks = suggested_tasks
+            # Keep dates JSON-safe when persisting suggestions.
+            note.suggested_tasks = [
+                {
+                    **suggestion,
+                    "due_date": (
+                        suggestion["due_date"].isoformat()
+                        if hasattr(suggestion.get("due_date"), "isoformat")
+                        else suggestion.get("due_date")
+                    ),
+                }
+                for suggestion in suggested_tasks
+            ]
             note.processing_status = Note.ProcessingStatus.APPROVED
             note.save(
                 update_fields=[

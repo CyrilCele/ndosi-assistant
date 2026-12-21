@@ -178,6 +178,40 @@ class NoteApprovalTests(APITestCase):
             Note.ProcessingStatus.APPROVED,
         )
 
+    def test_approval_persists_due_date_as_json_safe_string(self):
+        due_date = "2026-12-28"
+        payload = {
+            "suggested_tasks": [
+                {
+                    "title": "Prepare product proposal",
+                    "description": "Prepare the revised proposal.",
+                    "owner": "Sarah",
+                    "due_date": due_date,
+                    "priority": "high",
+                    "source_excerpt": (
+                        "Sarah will prepare the project proposal by Friday."
+                    ),
+                }
+            ]
+        }
+
+        response = self.client.post(
+            self.url,
+            payload,
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.note.refresh_from_db()
+        self.assertEqual(
+            self.note.suggested_tasks[0]["due_date"],
+            due_date,
+        )
+
+        task = Task.objects.get(note=self.note)
+        self.assertEqual(task.due_date.isoformat(), due_date)
+
     def test_approval_uses_edited_suggestions(self):
         payload = {
             "suggested_tasks": [
