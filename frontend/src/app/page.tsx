@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import LogoutButton from "@/components/logout-button";
+import AppShell from "@/components/app-shell";
 import { apiRequest } from "@/lib/api";
 
 type DashboardTask = {
@@ -38,6 +38,16 @@ type DashboardData = {
 };
 
 
+
+function formatDate(value: string | null) {
+  if (!value) return "No due date";
+
+  return new Intl.DateTimeFormat("en-ZA", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(value));
+}
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -113,46 +123,6 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
   );
 }
 
-function SidebarLink({
-  icon,
-  label,
-  active = false,
-  href = "#",
-}: {
-  icon: string;
-  label: string;
-  active?: boolean;
-  href?: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
-        active
-          ? "bg-white/10 text-white"
-          : "text-slate-400 hover:bg-white/5 hover:text-white"
-      }`}
-    >
-      <Icon name={icon} size={19} />
-      {label}
-    </Link>
-  );
-}
-
-function formatDate(value: string | null): string {
-  if (!value) return "No due date";
-
-  const date = value.includes("T")
-    ? new Date(value)
-    : new Date(`${value}T00:00:00`);
-
-  return date.toLocaleDateString("en-ZA", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
 export default function Home() {
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -205,84 +175,8 @@ export default function Home() {
   ];
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="hidden w-[250px] shrink-0 flex-col bg-[#151b2e] px-5 py-7 text-white lg:flex">
-        <Link href="/" className="mb-12 flex items-center gap-3 px-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500 text-lg font-bold">
-            N
-          </div>
-          <div>
-            <p className="text-lg font-semibold tracking-tight">ndosi</p>
-            <p className="text-xs text-slate-400">ASSISTANT</p>
-          </div>
-        </Link>
-
-        <p className="mb-3 px-4 text-[10px] font-semibold tracking-[0.18em] text-slate-500">
-          WORKSPACE
-        </p>
-
-        <nav className="space-y-1">
-          <SidebarLink icon="dashboard" label="Overview" active href="/" />
-          <SidebarLink icon="notes" label="My notes" href="/notes" />
-          <SidebarLink icon="tasks" label="My tasks" href="/tasks" />
-        </nav>
-
-        <div className="mt-auto">
-          <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-4">
-            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/20 text-violet-300">
-              <Icon name="sparkle" />
-            </div>
-            <p className="text-sm font-semibold">Work smarter with AI</p>
-            <p className="mt-2 text-xs leading-5 text-slate-400">
-              Turn your meeting notes into clear, actionable tasks.
-            </p>
-          </div>
-
-          <SidebarLink icon="settings" label="Settings" href="/settings" />
-
-          <div className="mt-5 flex items-center gap-3 border-t border-white/10 px-2 pt-5">
-            <LogoutButton />
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-sm font-semibold text-violet-700">
-              U
-            </div>
-            <div>
-              <p className="text-sm font-medium">Your workspace</p>
-              <p className="text-xs text-slate-400">Personal account</p>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      <main className="min-w-0 flex-1">
-        <header className="flex h-[76px] items-center justify-between border-b border-[#e9ebf2] bg-white px-5 sm:px-8 lg:px-10">
-          <div>
-            <p className="text-sm text-slate-500">Workspace / Overview</p>
-            <p className="text-xs font-medium text-slate-400 lg:hidden">
-              NDOSI ASSISTANT
-            </p>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <button
-              aria-label="Search"
-              className="hidden text-slate-500 hover:text-slate-900 sm:block"
-            >
-              <Icon name="search" />
-            </button>
-            <button
-              aria-label="Notifications"
-              className="relative text-slate-500 hover:text-slate-900"
-            >
-              <Icon name="bell" />
-              <span className="absolute right-0 top-0 h-2 w-2 rounded-full border-2 border-white bg-violet-500" />
-            </button>
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-sm font-semibold text-violet-700">
-              U
-            </div>
-          </div>
-        </header>
-
-        <div className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
+    <AppShell title="Overview">
+      <div className="mx-auto max-w-[1440px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
           <section className="mb-9 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
             <div>
               <p className="mb-2 text-sm font-medium text-violet-600">
@@ -478,7 +372,6 @@ export default function Home() {
             Ndosi Assistant · Turn messy notes into meaningful action.
           </footer>
         </div>
-      </main>
-    </div>
+    </AppShell>
   );
 }
