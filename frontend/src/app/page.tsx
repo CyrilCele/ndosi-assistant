@@ -1,81 +1,43 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import LogoutButton from "@/components/logout-button";
+import { apiRequest } from "@/lib/api";
 
-const stats = [
-  {
-    label: "Total notes",
-    value: "24",
-    change: "Across your workspace",
-    icon: "N",
-    color: "bg-violet-100 text-violet-700",
-  },
-  {
-    label: "Tasks created",
-    value: "18",
-    change: "From approved notes",
-    icon: "T",
-    color: "bg-blue-100 text-blue-700",
-  },
-  {
-    label: "Awaiting review",
-    value: "03",
-    change: "Your approval needed",
-    icon: "!",
-    color: "bg-amber-100 text-amber-700",
-  },
-  {
-    label: "Completed tasks",
-    value: "12",
-    change: "Keep up the momentum",
-    icon: "✓",
-    color: "bg-emerald-100 text-emerald-700",
-  },
-];
+type DashboardTask = {
+  id: number;
+  title: string;
+  description: string;
+  owner: string;
+  due_date: string | null;
+  priority: "low" | "medium" | "high" | "urgent";
+  status: "todo" | "in_progress" | "done";
+  updated_at: string;
+};
 
-const tasks = [
-  {
-    title: "Prepare project proposal",
-    project: "Product development",
-    due: "Today",
-    priority: "High",
-    color: "bg-rose-50 text-rose-700",
-  },
-  {
-    title: "Review client feedback",
-    project: "Client meeting",
-    due: "Tomorrow",
-    priority: "Medium",
-    color: "bg-amber-50 text-amber-700",
-  },
-  {
-    title: "Send revised budget",
-    project: "Finance",
-    due: "22 Dec",
-    priority: "Low",
-    color: "bg-slate-100 text-slate-600",
-  },
-];
+type DashboardNote = {
+  id: number;
+  title: string;
+  summary: string;
+  processing_status: string;
+  created_at: string;
+};
 
-const notes = [
-  {
-    title: "Product strategy meeting",
-    date: "17 Dec 2026",
-    status: "Awaiting approval",
-    color: "bg-amber-50 text-amber-700",
-  },
-  {
-    title: "Client feedback session",
-    date: "16 Dec 2026",
-    status: "Approved",
-    color: "bg-emerald-50 text-emerald-700",
-  },
-  {
-    title: "Weekly planning",
-    date: "15 Dec 2026",
-    status: "Approved",
-    color: "bg-emerald-50 text-emerald-700",
-  },
-];
+type DashboardData = {
+  statistics: {
+    total_notes: number;
+    total_tasks: number;
+    tasks_todo: number;
+    tasks_in_progress: number;
+    tasks_done: number;
+  };
+  upcoming_tasks: DashboardTask[];
+  recent_notes: DashboardNote[];
+  recent_tasks: DashboardTask[];
+};
+
+
 
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -177,7 +139,71 @@ function SidebarLink({
   );
 }
 
+function formatDate(value: string | null): string {
+  if (!value) return "No due date";
+
+  const date = value.includes("T")
+    ? new Date(value)
+    : new Date(`${value}T00:00:00`);
+
+  return date.toLocaleDateString("en-ZA", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
 export default function Home() {
+  const [dashboard, setDashboard] = useState<DashboardData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function loadDashboard() {
+      try {
+        const data = await apiRequest<DashboardData>("/dashboard/");
+        setDashboard(data);
+      } catch {
+        setError("Unable to load dashboard data. Please try again.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadDashboard();
+  }, []);
+
+  const stats = [
+    {
+      label: "Total notes",
+      value: dashboard?.statistics.total_notes ?? 0,
+      change: "Notes in your workspace",
+      icon: "N",
+      color: "bg-violet-100 text-violet-700",
+    },
+    {
+      label: "Total tasks",
+      value: dashboard?.statistics.total_tasks ?? 0,
+      change: "Tasks created",
+      icon: "T",
+      color: "bg-blue-100 text-blue-700",
+    },
+    {
+      label: "To-do tasks",
+      value: dashboard?.statistics.tasks_todo ?? 0,
+      change: "Tasks awaiting action",
+      icon: "!",
+      color: "bg-amber-100 text-amber-700",
+    },
+    {
+      label: "Completed tasks",
+      value: dashboard?.statistics.tasks_done ?? 0,
+      change: "Tasks completed",
+      icon: "✓",
+      color: "bg-emerald-100 text-emerald-700",
+    },
+  ];
+
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-[250px] shrink-0 flex-col bg-[#151b2e] px-5 py-7 text-white lg:flex">
@@ -279,6 +305,15 @@ export default function Home() {
             </Link>
           </section>
 
+          {error && (
+            <div
+              role="alert"
+              className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+            >
+              {error}
+            </div>
+          )}
+
           <section className="mb-9 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {stats.map((stat) => (
               <div
@@ -345,30 +380,48 @@ export default function Home() {
               </div>
 
               <div className="space-y-5">
-                {tasks.map((task) => (
-                  <div
-                    key={task.title}
-                    className="flex flex-col justify-between gap-3 border-b border-slate-100 pb-5 last:border-0 last:pb-0 sm:flex-row sm:items-center"
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="mt-0.5 h-5 w-5 rounded-full border-2 border-slate-300" />
-                      <div>
-                        <p className="text-sm font-medium">{task.title}</p>
-                        <p className="mt-1 text-xs text-slate-400">
-                          {task.project}
-                        </p>
+                {loading ? (
+                  <p className="py-6 text-center text-sm text-slate-400">
+                    Loading upcoming tasks...
+                  </p>
+                ) : dashboard?.upcoming_tasks.length ? (
+                  dashboard.upcoming_tasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className="flex flex-col justify-between gap-3 border-b border-slate-100 pb-5 last:border-0 last:pb-0 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 h-5 w-5 rounded-full border-2 border-slate-300" />
+                        <div>
+                          <p className="text-sm font-medium">{task.title}</p>
+                          <p className="mt-1 text-xs text-slate-400">
+                            {task.owner || "Unassigned"}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 pl-8 sm:pl-0">
+                        <span className="text-xs text-slate-500">
+                          {formatDate(task.due_date)}
+                        </span>
+                        <span
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                            task.priority === "urgent" || task.priority === "high"
+                              ? "bg-rose-50 text-rose-700"
+                              : task.priority === "medium"
+                                ? "bg-amber-50 text-amber-700"
+                                : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+                        </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3 pl-8 sm:pl-0">
-                      <span className="text-xs text-slate-500">{task.due}</span>
-                      <span
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${task.color}`}
-                      >
-                        {task.priority}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                ) : (
+                  <p className="py-6 text-center text-sm text-slate-400">
+                    No upcoming tasks yet. Process a note or create a task to get started.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -389,24 +442,34 @@ export default function Home() {
               </div>
 
               <div className="space-y-5">
-                {notes.map((note) => (
-                  <div key={note.title} className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
-                      <Icon name="notes" size={18} />
+                {loading ? (
+                  <p className="py-6 text-center text-sm text-slate-400">
+                    Loading recent notes...
+                  </p>
+                ) : dashboard?.recent_notes.length ? (
+                  dashboard.recent_notes.map((note) => (
+                    <div key={note.id} className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                        <Icon name="notes" size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">
+                          {note.title}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-400">
+                          {formatDate(note.created_at)}
+                        </p>
+                        <span className="mt-2 inline-flex rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">
+                          {note.processing_status.replaceAll("_", " ")}
+                        </span>
+                      </div>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
-                        {note.title}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">{note.date}</p>
-                      <span
-                        className={`mt-2 inline-flex rounded-lg px-2 py-1 text-[10px] font-semibold ${note.color}`}
-                      >
-                        {note.status}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                ) : (
+                  <p className="py-6 text-center text-sm text-slate-400">
+                    No notes yet. Process your first note to see it here.
+                  </p>
+                )}
               </div>
             </div>
           </section>
