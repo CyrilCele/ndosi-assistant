@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -9,6 +11,9 @@ from apps.ai_processing.serializers import ProcessNoteSerializer
 from apps.ai_processing.services import extract_note_content
 from apps.notes.models import Note
 from apps.notes.serializers import NoteSerializer
+
+
+logger = logging.getLogger(__name__)
 
 
 class ProcessNoteView(APIView):
@@ -76,6 +81,11 @@ class ProcessNoteView(APIView):
             )
 
         except Exception as exc:
+            logger.exception(
+                "Note processing failed for note_id=%s",
+                note.id,
+            )
+
             note.processing_status = Note.ProcessingStatus.FAILED
             note.save(update_fields=["processing_status", "updated_at"])
 
