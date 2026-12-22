@@ -2,13 +2,21 @@
 
 **Your personal AI-powered operations assistant.**
 
-Turn messy notes into meaningful action.
+*Turn messy notes into meaningful action.*
 
 Ndosi Assistant is a full-stack AI productivity application that transforms unstructured notes and meeting transcripts into organised summaries, key decisions, and actionable tasks.
 
 Instead of manually reviewing lengthy notes and extracting action items, users can submit their notes, receive AI-generated suggestions, review and edit the results, and approve the tasks they want to track.
 
-## Demo Account
+## Live Application
+
+**Production application:** https://ndosi-assistant.vercel.app/login
+
+**Backend API:** https://ndosi-assistant-api.onrender.com
+
+**GitHub repository:** https://github.com/CyrilCele/ndosi-assistant
+
+### Demo Account
 
 Use the following credentials to explore Ndosi Assistant:
 
@@ -19,7 +27,7 @@ Use the following credentials to explore Ndosi Assistant:
 
 You can also register your own account.
 
-**Sample documents:** Use the three files in `docs/sample-notes/` to test AI note processing, summaries, decisions, action suggestions, human approval, and task creation.
+**Sample documents:** Three sample files are available in `docs/sample-notes/`. Use them to test AI note processing, summaries, decisions, action suggestions, human approval, and task creation.
 
 ## Features
 
@@ -36,38 +44,33 @@ You can also register your own account.
 ## Technology Stack
 
 ### Frontend
-
 - Next.js
 - React
 - TypeScript
 - Tailwind CSS
 
 ### Backend
-
 - Python 3.12
 - Django
 - Django REST Framework
 - Simple JWT
 
 ### Database
-
 - PostgreSQL
 - Neon
 
 ### Artificial Intelligence
-
 - Google Gemini API
 - Official Google Gen AI Python SDK
 - Pydantic structured response validation
 
 ### Development and Deployment
-
 - Git and GitHub
 - uv for Python dependency management
 - npm
-- Vercel (frontend)
-- Render (backend)
-- Neon (database)
+- Vercel (frontend hosting)
+- Render (backend hosting)
+- Neon (PostgreSQL database)
 
 ## Architecture
 
@@ -105,11 +108,35 @@ The application is designed to reduce hallucinations and unsupported assumptions
 - Users must approve suggestions before they become persistent tasks.
 - Backend validation checks suggested task information before approval.
 
-### Example AI Failure and Mitigation
+Human approval is an important part of the workflow. AI-generated suggestions do not automatically become permanent tasks.
 
-**Potential failure:** Gemini may incorrectly assign a task to someone or infer a deadline that was never explicitly discussed.
+## AI-Assisted Development
 
-**Mitigation:** The application instructs the AI to avoid inventing missing information. The backend validates the structured response, and the user can review and edit suggestions before approving them. Source excerpts provide additional context for verifying each suggestion.
+AI tools were used as development assistants throughout the project.
+
+I worked with ChatGPT to:
+- Plan the application architecture and implementation milestones.
+- Investigate backend and frontend integration issues.
+- Review and improve code and configuration.
+- Develop and troubleshoot automated tests.
+- Improve documentation and deployment readiness.
+- Evaluate implementation decisions and identify potential edge cases.
+
+AI assistance was treated as a development aid rather than a substitute for verification. Changes were reviewed, tested, and checked against the application's actual behaviour before being accepted.
+
+## Observed Development Failure and Mitigation
+
+During backend and frontend integration, we encountered a date-serialization issue in the note approval workflow.
+
+**What happened:** Date values were not being handled correctly during the approval process, creating an integration issue when converting suggested tasks into approved tasks.
+
+**Impact:** The issue affected the note approval workflow and needed to be corrected before the application could reliably persist approved tasks.
+
+**Mitigation:** We corrected the date-serialization handling in the backend approval workflow and verified the fix through automated backend tests and subsequent production acceptance testing.
+
+This issue reinforced the importance of validating data at application boundaries rather than assuming that structured AI output will automatically integrate correctly with frontend and database representations.
+
+The correction was committed as `57c1077` (`fix: handle date serialization during note approval`).
 
 ## Project Structure
 
@@ -124,7 +151,8 @@ ndosi-assistant/
 │   │   └── tasks/
 │   ├── config/
 │   ├── manage.py
-│   └── pyproject.toml
+│   ├── pyproject.toml
+│   └── uv.lock
 │
 ├── frontend/
 │   ├── src/
@@ -170,12 +198,19 @@ cd backend
 uv sync
 ```
 
-Create a `.env` file inside the backend directory:
+Create a `.env` file inside the `backend/` directory:
 
 ```env
 DATABASE_URL=your_postgresql_connection_string
 GEMINI_API_KEY=your_gemini_api_key
+SECRET_KEY=your_django_secret_key
+DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1
+CORS_ALLOWED_ORIGINS=http://localhost:4000
+CSRF_TRUSTED_ORIGINS=
 ```
+
+Use your own PostgreSQL database connection string and Gemini API key.
 
 Never commit your `.env` file or expose API credentials.
 
@@ -197,14 +232,14 @@ The backend API will be available at:
 
 ### 5. Configure the frontend
 
-Open another terminal:
+Open another terminal from the repository root:
 
 ```bash
 cd frontend
 npm install
 ```
 
-Create `.env.local`:
+Create `.env.local` inside the `frontend/` directory:
 
 ```env
 NEXT_PUBLIC_API_URL=http://127.0.0.1:9000/api
@@ -220,54 +255,101 @@ Open:
 
 `http://localhost:4000`
 
+## Production Deployment
+
+The production application is deployed using Vercel, Render, and Neon.
+
+### Frontend — Vercel
+
+- Connect the GitHub repository.
+- Set the project root directory to `frontend`.
+- Use the Next.js framework preset.
+- Configure the environment variable:
+
+```env
+NEXT_PUBLIC_API_URL=https://ndosi-assistant-api.onrender.com/api
+```
+
+### Backend — Render
+
+- Connect the GitHub repository.
+- Set the root directory to `backend`.
+- Use Python 3.12.
+- Configure the build command:
+
+```bash
+uv sync --frozen && uv run python manage.py collectstatic --noinput
+```
+
+- Configure the start command:
+
+```bash
+uv run python manage.py migrate --noinput && uv run gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+```
+
+Configure the following environment variables in Render:
+
+- `DATABASE_URL`
+- `GEMINI_API_KEY`
+- `SECRET_KEY`
+- `DEBUG=False`
+- `ALLOWED_HOSTS=ndosi-assistant-api.onrender.com`
+- `CORS_ALLOWED_ORIGINS=https://ndosi-assistant.vercel.app`
+- `CSRF_TRUSTED_ORIGINS=https://ndosi-assistant.vercel.app`
+
+Keep all production secrets in the hosting provider's environment settings. Never commit them to the repository.
+
+### Database — Neon
+
+Neon provides the production PostgreSQL database. Django connects using the `DATABASE_URL` environment variable.
+
+Database migrations are applied when the Render service starts.
+
 ## API Overview
 
-| Method | Endpoint                   | Description             |
-| ------ | -------------------------- | ----------------------- |
-| POST   | `/api/auth/register/`      | Register an account     |
-| POST   | `/api/auth/login/`         | Authenticate a user     |
-| POST   | `/api/auth/refresh/`       | Refresh an access token |
-| POST   | `/api/auth/logout/`        | Log out and blacklist a refresh token |
-| GET    | `/api/dashboard/`          | Retrieve dashboard data |
-| GET    | `/api/notes/`              | List personal notes     |
-| POST   | `/api/notes/process/`      | Process submitted notes |
-| GET    | `/api/notes/{id}/`         | Retrieve a note         |
-| POST   | `/api/notes/{id}/approve/` | Approve suggested tasks |
-| DELETE | `/api/notes/{id}/`         | Delete a note           |
-| GET    | `/api/tasks/`              | List personal tasks     |
-| POST   | `/api/tasks/`              | Create a task           |
-| PATCH  | `/api/tasks/{id}/`         | Update a task           |
-| DELETE | `/api/tasks/{id}/`         | Delete a task           |
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register/` | Register an account |
+| POST | `/api/auth/login/` | Authenticate a user |
+| POST | `/api/auth/refresh/` | Refresh an access token |
+| POST | `/api/auth/logout/` | Log out and blacklist a refresh token |
+| GET | `/api/dashboard/` | Retrieve dashboard data |
+| GET | `/api/notes/` | List personal notes |
+| POST | `/api/notes/process/` | Process submitted notes |
+| GET | `/api/notes/{id}/` | Retrieve a note |
+| POST | `/api/notes/{id}/approve/` | Approve suggested tasks |
+| DELETE | `/api/notes/{id}/` | Delete a note |
+| GET | `/api/tasks/` | List personal tasks |
+| POST | `/api/tasks/` | Create a task |
+| PATCH | `/api/tasks/{id}/` | Update a task |
+| DELETE | `/api/tasks/{id}/` | Delete a task |
 
 ## Sample Note Sets
 
-Three sample inputs are included in `docs/sample-notes/` to demonstrate
-different note-processing scenarios:
+Three sample inputs are included in `docs/sample-notes/` to demonstrate different note-processing scenarios:
 
-1. **Project planning:** Explicit owners, deadlines, decisions, and an
-   action with missing ownership.
-2. **Incomplete ownership:** Clear decisions and actions without
-   assigned individuals or deadlines.
-3. **Ambiguous deadlines:** Vague time references that should not be
-   converted into fabricated calendar dates.
+1. **Project planning:** Explicit owners, deadlines, decisions, and an action with missing ownership.
+2. **Incomplete ownership:** Clear decisions and actions without assigned individuals or deadlines.
+3. **Ambiguous deadlines:** Vague time references that should not be converted into fabricated calendar dates.
 
-These examples can be submitted through the notes workspace to explore
-AI extraction, human review, source traceability, and approval.
+These examples can be submitted through the notes workspace to explore AI extraction, human review, source traceability, and approval.
 
-Expected behaviour is that missing owners and deadlines remain
-unassigned, ambiguous dates are not guessed, and suggested tasks
-require human approval before becoming persistent tasks.
+Expected behaviour is that missing owners and deadlines remain unassigned, ambiguous dates are not guessed, and suggested tasks require human approval before becoming persistent tasks.
 
 ## Testing
 
-Backend tests can be executed using:
+### Backend tests
+
+Run the backend tests using:
 
 ```bash
 cd backend
 uv run python manage.py test --settings=config.test_settings
 ```
 
-Frontend quality checks:
+The test settings use a separate test database configuration.
+
+### Frontend quality checks
 
 ```bash
 cd frontend
@@ -293,6 +375,7 @@ Potential improvements include:
 - User ownership is enforced by the backend.
 - AI-generated suggestions are validated before approval.
 - The database is the source of truth for application data.
+- Production settings disable Django debug mode and enable secure cookie and HTTPS protections.
 
 ## Author
 
