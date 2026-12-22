@@ -105,6 +105,8 @@ The application is designed to reduce hallucinations and unsupported assumptions
 - Deadlines are not fabricated.
 - Ambiguous dates are handled cautiously.
 - Suggested tasks include source excerpts for traceability.
+- The backend verifies each excerpt against the original note and preserves the exact matching source text, allowing whitespace differences.
+- Suggestions with unverifiable source excerpts are discarded individually rather than causing the entire note-processing request to fail.
 - Users must approve suggestions before they become persistent tasks.
 - Backend validation checks suggested task information before approval.
 
