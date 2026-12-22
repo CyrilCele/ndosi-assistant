@@ -96,7 +96,7 @@ class ProcessNoteAPITests(APITestCase):
         )
 
     @patch("apps.ai_processing.views.extract_note_content")
-    def test_unverifiable_source_excerpt_fails_processing(self, mock_extract):
+    def test_unverifiable_task_is_discarded_without_failing_note(self, mock_extract):
         result = self.make_result()
         result.suggested_tasks[0].source_excerpt = "This text is not in the note."
         mock_extract.return_value = result
@@ -110,16 +110,45 @@ class ProcessNoteAPITests(APITestCase):
             format="json",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(response.data["suggested_tasks"]), 1)
+        self.assertEqual(
+            response.data["suggested_tasks"][0]["source_excerpt"],
+            "review the proposal next week",
+        )
 
         note = Note.objects.get(user=self.user)
-        self.assertEqual(note.processing_status, Note.ProcessingStatus.FAILED)
+        self.assertEqual(note.processing_status, Note.ProcessingStatus.COMPLETED)
 
         self.assertTrue(
             AIProcessingLog.objects.filter(
                 note=note,
-                processing_status=AIProcessingLog.ProcessingStatus.FAILED,
+                processing_status=AIProcessingLog.ProcessingStatus.SUCCESS,
             ).exists()
+        )
+
+    @patch("apps.ai_processing.views.extract_note_content")
+    def test_whitespace_differences_in_source_excerpt_are_accepted(self, mock_extract):
+        result = self.make_result()
+        result.suggested_tasks[0].source_excerpt = (
+            "Thabo will prepare the project\nproposal"
+        )
+        mock_extract.return_value = result
+
+        response = self.client.post(
+            self.url,
+            {
+                "title": "Team meeting",
+                "original_content": self.content,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+        self.assertEqual(
+            response.data["suggested_tasks"][0]["source_excerpt"],
+            "Thabo will prepare the project proposal",
         )
 
     @patch("apps.ai_processing.views.extract_note_content")

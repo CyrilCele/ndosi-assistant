@@ -1,4 +1,5 @@
 import logging
+import re
 
 from rest_framework import serializers, status
 from rest_framework.response import Response
@@ -14,6 +15,19 @@ from apps.notes.serializers import NoteSerializer
 
 
 logger = logging.getLogger(__name__)
+
+
+def find_source_excerpt(source: str, excerpt: str) -> str | None:
+    """Find an excerpt while allowing whitespace differences."""
+    words = excerpt.split()
+
+    if not words:
+        return None
+
+    pattern = r"\s+".join(re.escape(word) for word in words)
+    match = re.search(pattern, source)
+
+    return match.group(0) if match else None
 
 
 class ProcessNoteView(APIView):
@@ -34,24 +48,35 @@ class ProcessNoteView(APIView):
         try:
             result = extract_note_content(content)
 
-            # Reject AI-generated excerpts that cannot be traced
-            # to the original source.
-            for task in result.suggested_tasks:
-                if task.source_excerpt not in content:
-                    raise ValueError(
-                        "AI returned a task with an unverifiable source excerpt."
-                    )
+            # Keep only suggestions with verifiable source excerpts.
+            verified_tasks = []
 
-            # Never retain an owner that cannot be found in the source.
             for task in result.suggested_tasks:
+                matched_excerpt = find_source_excerpt(
+                    content,
+                    task.source_excerpt,
+                )
+
+                if matched_excerpt is None:
+                    logger.warning(
+                        "Discarding task with unverifiable source excerpt "
+                        "for note_id=%s",
+                        note.id,
+                    )
+                    continue
+
+                task.source_excerpt = matched_excerpt
+
                 if task.owner and task.owner.casefold() not in content.casefold():
                     task.owner = None
+
+                verified_tasks.append(task)
 
             note.summary = result.summary
             note.decisions = result.decisions
             note.suggested_tasks = [
                 task.model_dump(mode="json")
-                for task in result.suggested_tasks
+                for task in verified_tasks
             ]
             note.processing_status = Note.ProcessingStatus.COMPLETED
             note.save(
