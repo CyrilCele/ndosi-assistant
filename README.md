@@ -39,7 +39,6 @@ You can also register your own account.
 - **Task management:** Create, update, filter, and delete tasks.
 - **Notes workspace:** Search, filter, categorise, organise by project, and link related notes.
 - **Context-aware AI assistant:** Ask questions across saved notes and tasks, find decisions, identify recurring issues, and generate progress reports with source references.
-- **Personalised appearance:** Switch between light, dark, and system themes with accent colour options.
 - **Personal dashboard:** Monitor notes, tasks, progress, and upcoming deadlines.
 - **Secure authentication:** Email-based registration, JWT authentication, token refresh, and logout.
 - **Data isolation:** Users can only access their own notes and tasks.
@@ -87,6 +86,15 @@ Users review the AI output and explicitly approve suggested tasks. Only approved
 
 The database remains the source of truth. Gemini does not have direct database access.
 
+
+### Key engineering decisions and why
+
+- **Backend validation:** The backend validates Gemini's structured response instead of trusting model output. This keeps business rules and persistence under application control.
+- **Human approval:** Suggested tasks remain suggestions until the user reviews and approves them. This prevents an incorrect extraction from silently becoming a commitment.
+- **Evidence-backed extraction:** Supporting excerpts are checked against the original note. This helps users verify why an action was suggested.
+- **No invented details:** Owners and deadlines are only included when the source supports them. Ambiguous dates should not be converted into guessed calendar dates.
+- **PostgreSQL persistence:** Neon PostgreSQL provides persistent storage, while Django enforces authenticated, user-scoped access.
+
 ## Application Workflow
 
 1. A user registers or logs in.
@@ -127,21 +135,22 @@ I worked with ChatGPT to:
 - Improve documentation and deployment readiness.
 - Evaluate implementation decisions and identify potential edge cases.
 
-AI assistance was treated as a development aid rather than a substitute for verification. Changes were reviewed, tested, and checked against the application's actual behaviour before being accepted.
+AI assistance was treated as a development aid rather than a substitute for verification. I reviewed changes, ran automated tests and frontend quality checks, and checked important behaviour against the application's actual implementation. When an AI-generated suggestion was incorrect or incomplete, I investigated the cause and used the result to improve the code or tests.
 
-## Observed Development Failure and Mitigation
+## An example of where the AI got it wrong
 
-During backend and frontend integration, we encountered a date-serialization issue in the note approval workflow.
+During development testing, a progress-report note explicitly assigned work to four different people. The first AI extraction returned tasks for only two of the four people, omitting two explicitly stated assignments.
 
-**What happened:** Date values were not being handled correctly during the approval process, creating an integration issue when converting suggested tasks into approved tasks.
+**Why it mattered:** An organiser that misses assigned work gives the user an incomplete picture of what needs to happen. A plausible summary is not enough if actionable commitments are missing.
 
-**Impact:** The issue affected the note approval workflow and needed to be corrected before the application could reliably persist approved tasks.
+**What I changed:**
 
-**Mitigation:** We corrected the date-serialization handling in the backend approval workflow and verified the fix through automated backend tests and subsequent production acceptance testing.
+- Strengthened the extraction instructions to request every distinct action rather than impose an arbitrary small task limit.
+- Clarified that separate actions assigned to different named people must all be extracted.
+- Tightened backend owner validation so an owner must be supported by the relevant source excerpt; partial name matches are not sufficient.
+- Added regression tests covering multiple explicitly named owners, unsupported owner attribution, partial-name matches, and the rule that suggestions must not become tasks before approval.
 
-This issue reinforced the importance of validating data at application boundaries rather than assuming that structured AI output will automatically integrate correctly with frontend and database representations.
-
-The correction was committed as `57c1077` (`fix: handle date serialization during note approval`).
+This improved the expected behaviour and added repeatable tests for the failure. It does not guarantee perfect extraction for every possible note, which is why review and approval remain part of the workflow.
 
 ## Project Structure
 
