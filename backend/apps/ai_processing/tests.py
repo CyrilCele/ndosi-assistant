@@ -197,3 +197,74 @@ class ProcessNoteAPITests(APITestCase):
         self.assertEqual(Note.objects.count(), 0)
         self.assertEqual(AIProcessingLog.objects.count(), 0)
 
+
+
+from io import BytesIO
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from django.test import SimpleTestCase
+
+from apps.ai_processing.document_extraction import validate_docx_archive
+from rest_framework.exceptions import ValidationError
+
+
+class DocumentArchiveValidationTests(SimpleTestCase):
+    def make_docx_archive(self, include_required=True, entries=()):
+        uploaded_file = BytesIO()
+
+        with ZipFile(uploaded_file, "w", ZIP_DEFLATED) as archive:
+            if include_required:
+                archive.writestr(
+                    "[Content_Types].xml",
+                    "<Types></Types>",
+                )
+                archive.writestr(
+                    "word/document.xml",
+                    "<document></document>",
+                )
+
+            for name, value in entries:
+                archive.writestr(name, value)
+
+        uploaded_file.seek(0)
+        return uploaded_file
+
+    def test_valid_docx_archive_is_accepted(self):
+        uploaded_file = self.make_docx_archive()
+
+        validate_docx_archive(uploaded_file)
+
+        self.assertEqual(uploaded_file.tell(), 0)
+
+    def test_corrupted_archive_is_rejected(self):
+        uploaded_file = BytesIO(b"not a ZIP archive")
+
+        with self.assertRaises(ValidationError):
+            validate_docx_archive(uploaded_file)
+
+    def test_archive_missing_required_document_is_rejected(self):
+        uploaded_file = self.make_docx_archive(
+            include_required=False,
+        )
+
+        with self.assertRaises(ValidationError):
+            validate_docx_archive(uploaded_file)
+
+    def test_archive_with_too_many_entries_is_rejected(self):
+        entries = [
+            (f"extra/{index}.xml", "x")
+            for index in range(2001)
+        ]
+        uploaded_file = self.make_docx_archive(entries=entries)
+
+        with self.assertRaises(ValidationError):
+            validate_docx_archive(uploaded_file)
+
+    def test_suspicious_compression_ratio_is_rejected(self):
+        entries = [
+            ("word/large.xml", "A" * (1024 * 1024 + 1))
+        ]
+        uploaded_file = self.make_docx_archive(entries=entries)
+
+        with self.assertRaises(ValidationError):
+            validate_docx_archive(uploaded_file)

@@ -4,6 +4,7 @@ from django.db import transaction
 
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -51,6 +52,8 @@ def processing_failure_response(exc, note, source_label):
 
 
 class ProcessNoteView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "ai_processing"
     def post(self, request):
         request_serializer = ProcessNoteSerializer(data=request.data)
         request_serializer.is_valid(raise_exception=True)
@@ -85,9 +88,10 @@ class ProcessNoteView(APIView):
             )
 
         except Exception as exc:
-            logger.exception(
-                "Typed note processing failed for note_id=%s",
+            logger.error(
+                "Typed note processing failed for note_id=%s error_type=%s",
                 note.id,
+                type(exc).__name__,
             )
 
             return processing_failure_response(
@@ -98,6 +102,8 @@ class ProcessNoteView(APIView):
 
 
 class UploadDocumentView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "ai_processing"
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):
@@ -137,9 +143,10 @@ class UploadDocumentView(APIView):
             )
 
         except Exception as exc:
-            logger.exception(
-                "Document processing failed for note_id=%s",
+            logger.error(
+                "Document processing failed for note_id=%s error_type=%s",
                 note.id,
+                type(exc).__name__,
             )
 
             return processing_failure_response(
@@ -151,6 +158,8 @@ class UploadDocumentView(APIView):
 
 
 class RetryNoteProcessingView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "ai_processing"
     """
     Retry analysis using the extracted text already stored on a failed Note.
     The original uploaded binary file is not needed.
@@ -204,9 +213,10 @@ class RetryNoteProcessingView(APIView):
             )
 
         except Exception as exc:
-            logger.exception(
-                "Note retry failed for note_id=%s",
+            logger.error(
+                "Note retry failed for note_id=%s error_type=%s",
                 note.id,
+                type(exc).__name__,
             )
 
             return processing_failure_response(

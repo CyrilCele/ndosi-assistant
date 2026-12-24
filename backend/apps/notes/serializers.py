@@ -1,10 +1,78 @@
 from rest_framework import serializers
 
 from apps.tasks.models import Task
-from .models import Note
+from .models import Note, NoteCategory, NoteProject
+
+
+class NoteCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NoteCategory
+        fields = ["id", "name", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_name(self, value):
+        user = self.context["request"].user
+        queryset = NoteCategory.objects.filter(
+            user=user,
+            name__iexact=value.strip(),
+        )
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError(
+                "You already have a category with this name."
+            )
+        return value.strip()
+
+
+class NoteProjectSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NoteProject
+        fields = ["id", "name", "description", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_name(self, value):
+        user = self.context["request"].user
+        queryset = NoteProject.objects.filter(
+            user=user,
+            name__iexact=value.strip(),
+        )
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError(
+                "You already have a project with this name."
+            )
+        return value.strip()
 
 
 class NoteSerializer(serializers.ModelSerializer):
+    category = serializers.PrimaryKeyRelatedField(
+        queryset=NoteCategory.objects.none(),
+        required=False,
+        allow_null=True,
+    )
+    project = serializers.PrimaryKeyRelatedField(
+        queryset=NoteProject.objects.none(),
+        required=False,
+        allow_null=True,
+    )
+    related_notes = serializers.PrimaryKeyRelatedField(
+        queryset=Note.objects.none(),
+        many=True,
+        required=False,
+    )
+    category_name = serializers.CharField(
+        source="category.name",
+        read_only=True,
+        default=None,
+    )
+    project_name = serializers.CharField(
+        source="project.name",
+        read_only=True,
+        default=None,
+    )
+
     class Meta:
         model = Note
         fields = [
@@ -13,6 +81,11 @@ class NoteSerializer(serializers.ModelSerializer):
             "original_content",
             "source_type",
             "source_filename",
+            "category",
+            "category_name",
+            "project",
+            "project_name",
+            "related_notes",
             "summary",
             "decisions",
             "suggested_tasks",
@@ -20,7 +93,6 @@ class NoteSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-
         read_only_fields = [
             "id",
             "source_type",
@@ -32,6 +104,32 @@ class NoteSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        request = self.context.get("request")
+        if request is not None:
+            user = request.user
+            self.fields["category"].queryset = NoteCategory.objects.filter(
+                user=user
+            )
+            self.fields["project"].queryset = NoteProject.objects.filter(
+                user=user
+            )
+            self.fields["related_notes"].queryset = Note.objects.filter(
+                user=user
+            )
+
+    def validate_related_notes(self, notes):
+        if self.instance and any(
+            note.pk == self.instance.pk for note in notes
+        ):
+            raise serializers.ValidationError(
+                "A note cannot be linked to itself."
+            )
+        return notes
+
 
 class SuggestedTaskApprovalSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=255)

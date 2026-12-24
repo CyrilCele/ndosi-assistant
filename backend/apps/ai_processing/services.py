@@ -135,7 +135,7 @@ def extract_note_content(content: str) -> AIExtractionResult:
         api_key=settings.GEMINI_API_KEY,
         http_options=types.HttpOptions(
             retry_options=types.HttpRetryOptions(
-                attempts=5,
+                attempts=3,
                 initial_delay=2.0,
                 max_delay=30.0,
                 exp_base=2.0,

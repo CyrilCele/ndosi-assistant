@@ -91,9 +91,10 @@ def process_note(
         return note
 
     except Exception as exc:
-        logger.exception(
-            "Note processing failed for note_id=%s",
+        logger.error(
+            "Note processing failed for note_id=%s error_type=%s",
             note.id,
+            type(exc).__name__,
         )
 
         note.processing_status = Note.ProcessingStatus.FAILED
@@ -104,7 +105,7 @@ def process_note(
             note=note,
             model_name=settings.GEMINI_MODEL,
             processing_status=AIProcessingLog.ProcessingStatus.FAILED,
-            error_message=str(exc)[:5000],
+            error_message="Processing failed. Please retry.",
         )
 
         raise

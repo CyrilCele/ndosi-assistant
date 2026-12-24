@@ -24,7 +24,7 @@ load_dotenv(BASE_DIR / ".env")
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-DEBUG = os.environ.get("DEBUG", "True").strip().lower() in ("1", "true", "yes", "on")
+DEBUG = os.environ.get("DEBUG", "False").strip().lower() in ("1", "true", "yes", "on")
 
 SECRET_KEY = os.environ.get("SECRET_KEY")
 if not SECRET_KEY:
@@ -32,6 +32,11 @@ if not SECRET_KEY:
         SECRET_KEY = "django-insecure-local-development-only"
     else:
         raise ImproperlyConfigured("SECRET_KEY must be configured in production.")
+
+# Bound request parsing and in-memory upload handling.
+DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 1000
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -60,6 +65,7 @@ INSTALLED_APPS = [
     "apps.notes",
     "apps.tasks",
     "apps.ai_processing",
+    "apps.assistant",
     "apps.dashboard",
 ]
 
@@ -214,6 +220,13 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.ScopedRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "ai_processing": "5/hour",
+        "assistant": "20/hour",
+    },
 }
 
 SIMPLE_JWT = {

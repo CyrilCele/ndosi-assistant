@@ -1,7 +1,8 @@
 "use client";
 
 import AppShell from "@/components/app-shell";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import NotesLibrary from "@/components/notes-library";
+import {useRef, useState, type FormEvent, useCallback} from "react";
 import { apiRequest } from "@/lib/api";
 
 type SuggestedTask = {
@@ -72,15 +73,6 @@ function SparkleIcon({ className = "h-5 w-5" }: { className?: string }) {
   );
 }
 
-function formatDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Date unavailable";
-  return date.toLocaleDateString(undefined, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 export default function NotesPage() {
   const [notes, setNotes] = useState<Note[]>([]);
@@ -95,42 +87,18 @@ export default function NotesPage() {
   const submissionLockRef = useRef(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [loadingNotes, setLoadingNotes] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function loadNotes() {
+  const loadNotes = useCallback(async () => {
     try {
       const data = await apiRequest<Note[]>("/notes/");
       setNotes(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load notes.");
-    } finally {
-      setLoadingNotes(false);
     }
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function fetchNotes() {
-      try {
-        const data = await apiRequest<Note[]>("/notes/");
-        if (!cancelled) setNotes(data);
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Unable to load notes.");
-        }
-      } finally {
-        if (!cancelled) setLoadingNotes(false);
-      }
-    }
-
-    void fetchNotes();
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
 
   async function processNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -741,70 +709,11 @@ export default function NotesPage() {
           </section>
         )}
 
-        <section className="overflow-hidden rounded-3xl border border-[#e9e8f4] bg-white shadow-[0_8px_35px_rgba(30,27,75,0.035)]">
-          <div className="flex flex-col justify-between gap-3 border-b border-slate-100 px-6 py-5 sm:flex-row sm:items-center sm:px-8">
-            <div>
-              <h3 className="text-base font-semibold text-[#19182d]">Your saved notes</h3>
-              <p className="mt-1 text-xs text-slate-500">Your personal library of processed notes and meeting records.</p>
-            </div>
-            <span className="w-fit rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-600">{notes.length} total</span>
-          </div>
-
-          <div className="divide-y divide-slate-100 px-5 sm:px-8">
-            {notes.map((note) => (
-              <button
-                type="button"
-                key={note.id}
-                onClick={() => openNote(note)}
-                className={`group flex w-full flex-col justify-between gap-3 py-5 text-left transition sm:flex-row sm:items-center ${selectedNote?.id === note.id ? "bg-violet-50/50" : "hover:bg-slate-50/80"}`}
-              >
-                <span className="flex min-w-0 items-start gap-3">
-                  <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 transition group-hover:bg-violet-100 group-hover:text-violet-700">
-                    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M14 3v5h5M9 13h6M9 17h6" />
-                    </svg>
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-[#25243a]">{note.title}</span>
-                    <span className="mt-1 block text-xs text-slate-400">{formatDate(note.created_at)}</span>
-                  </span>
-                </span>
-                <span className="flex shrink-0 items-center gap-3 pl-[52px] sm:pl-0">
-                  <StatusBadge status={note.processing_status} />
-                  <span className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-violet-500">→</span>
-                </span>
-              </button>
-            ))}
-
-            {loadingNotes && (
-              <div className="space-y-3 py-6">
-                {[1, 2, 3].map((item) => (
-                  <div key={item} className="flex animate-pulse items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-slate-100" />
-                    <div className="flex-1 space-y-2">
-                      <div className="h-3 w-1/3 rounded bg-slate-100" />
-                      <div className="h-2.5 w-1/5 rounded bg-slate-100" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {!loadingNotes && notes.length === 0 && (
-              <div className="py-12 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
-                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-                    <path strokeLinecap="round" d="M14 3v5h5M9 13h6M9 17h4" />
-                  </svg>
-                </div>
-                <p className="mt-4 text-sm font-semibold text-slate-700">Your notes will appear here</p>
-                <p className="mt-1 text-xs text-slate-400">Process your first note to get started.</p>
-              </div>
-            )}
-          </div>
-        </section>
+        <NotesLibrary
+          selectedNoteId={selectedNote?.id ?? null}
+          onOpen={openNote}
+          onRefresh={loadNotes}
+        />
       </div>
     </AppShell>
   );

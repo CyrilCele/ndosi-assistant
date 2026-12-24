@@ -1,5 +1,5 @@
-
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 
 from rest_framework import generics, status
@@ -9,11 +9,51 @@ from rest_framework.views import APIView
 
 from apps.tasks.models import Task
 
-from .models import Note
+from .models import Note, NoteCategory, NoteProject
 from .serializers import (
     ApproveNoteSerializer,
+    NoteCategorySerializer,
+    NoteProjectSerializer,
     NoteSerializer,
 )
+
+
+class NoteCategoryListCreateView(generics.ListCreateAPIView):
+    serializer_class = NoteCategorySerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return NoteCategory.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class NoteCategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = NoteCategorySerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return NoteCategory.objects.filter(user=self.request.user)
+
+
+class NoteProjectListCreateView(generics.ListCreateAPIView):
+    serializer_class = NoteProjectSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return NoteProject.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class NoteProjectDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = NoteProjectSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return NoteProject.objects.filter(user=self.request.user)
 
 
 class NoteListCreateView(generics.ListCreateAPIView):
@@ -21,18 +61,79 @@ class NoteListCreateView(generics.ListCreateAPIView):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Note.objects.filter(user=self.request.user)
+        queryset = Note.objects.filter(
+            user=self.request.user
+        ).select_related(
+            "category",
+            "project",
+        ).prefetch_related(
+            "related_notes",
+        )
+
+        params = self.request.query_params
+
+        search = params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(title__icontains=search)
+                | Q(original_content__icontains=search)
+                | Q(summary__icontains=search)
+            )
+
+        category = params.get("category")
+        if category:
+            if not category.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(category_id=int(category))
+
+        project = params.get("project")
+        if project:
+            if not project.isdigit():
+                return queryset.none()
+            queryset = queryset.filter(project_id=int(project))
+
+        source_type = params.get("source_type")
+        if source_type:
+            queryset = queryset.filter(source_type=source_type)
+
+        processing_status = params.get("status")
+        if processing_status:
+            queryset = queryset.filter(
+                processing_status=processing_status
+            )
+
+        ordering = params.get("ordering", "-created_at")
+        allowed_ordering = {
+            "created_at",
+            "-created_at",
+            "updated_at",
+            "-updated_at",
+            "title",
+            "-title",
+        }
+
+        if ordering not in allowed_ordering:
+            ordering = "-created_at"
+
+        return queryset.order_by(ordering)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
 
-class NoteDetailView(generics.RetrieveDestroyAPIView):
+class NoteDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = NoteSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Note.objects.filter(user=self.request.user)
+        return Note.objects.filter(
+            user=self.request.user
+        ).select_related(
+            "category",
+            "project",
+        ).prefetch_related(
+            "related_notes",
+        )
 
 
 class ApproveNoteView(APIView):
@@ -84,13 +185,15 @@ class ApproveNoteView(APIView):
                 )
                 created_tasks.append(task)
 
-            # Keep dates JSON-safe when persisting suggestions.
             note.suggested_tasks = [
                 {
                     **suggestion,
                     "due_date": (
                         suggestion["due_date"].isoformat()
-                        if hasattr(suggestion.get("due_date"), "isoformat")
+                        if hasattr(
+                            suggestion.get("due_date"),
+                            "isoformat",
+                        )
                         else suggestion.get("due_date")
                     ),
                 }

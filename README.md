@@ -37,6 +37,9 @@ You can also register your own account.
 - **Action item suggestions:** Extract potential tasks, owners, deadlines, priorities, and supporting excerpts.
 - **Human approval workflow:** Review, edit, and approve AI-generated suggestions before they become tasks.
 - **Task management:** Create, update, filter, and delete tasks.
+- **Notes workspace:** Search, filter, categorise, organise by project, and link related notes.
+- **Context-aware AI assistant:** Ask questions across saved notes and tasks, find decisions, identify recurring issues, and generate progress reports with source references.
+- **Personalised appearance:** Switch between light, dark, and system themes with accent colour options.
 - **Personal dashboard:** Monitor notes, tasks, progress, and upcoming deadlines.
 - **Secure authentication:** Email-based registration, JWT authentication, token refresh, and logout.
 - **Data isolation:** Users can only access their own notes and tasks.
@@ -318,6 +321,13 @@ Database migrations are applied when the Render service starts.
 | GET | `/api/dashboard/` | Retrieve dashboard data |
 | GET | `/api/notes/` | List personal notes |
 | POST | `/api/notes/process/` | Process submitted notes |
+| POST | `/api/notes/upload/` | Upload and process a document |
+| GET | `/api/notes/categories/` | List note categories |
+| POST | `/api/notes/categories/` | Create a note category |
+| GET | `/api/notes/projects/` | List projects |
+| POST | `/api/notes/projects/` | Create a project |
+| POST | `/api/assistant/ask/` | Ask questions across saved notes and tasks |
+| POST | `/api/notes/{id}/retry/` | Retry failed processing |
 | GET | `/api/notes/{id}/` | Retrieve a note |
 | POST | `/api/notes/{id}/approve/` | Approve suggested tasks |
 | DELETE | `/api/notes/{id}/` | Delete a note |
@@ -346,10 +356,11 @@ Run the backend tests using:
 
 ```bash
 cd backend
-uv run python manage.py test --settings=config.test_settings
+uv run python manage.py test apps.assistant.tests --verbosity 2
+uv run python manage.py test apps.ai_processing.tests --verbosity 2
 ```
 
-The test settings use a separate test database configuration.
+Run database-dependent tests only against a dedicated Neon test database or isolated test branch. Never run destructive tests against production Neon. Do not use SQLite test settings.
 
 ### Frontend quality checks
 
@@ -359,9 +370,22 @@ npm run lint
 npm run build
 ```
 
-## Future Improvements
+## Production Readiness
 
-Potential improvements include:
+Current safeguards include authenticated API access, user-scoped data, AI request throttling, document validation, bounded AI context, and human approval of suggested tasks.
+
+Operational considerations:
+
+- Keep production secrets in hosting environment variables.
+- Maintain Neon backups and verify recovery procedures.
+- Monitor Render application logs and deployment health.
+- Review AI request limits and provider usage.
+- Run automated checks before releases.
+- Django local-memory throttling is process-local, not a global quota across multiple application instances.
+
+The application uses Neon PostgreSQL as its database. Use an isolated Neon test database or branch for database-dependent tests.
+
+Potential future improvements include:
 
 - More advanced AI extraction and validation.
 - Improved task scheduling and prioritisation.

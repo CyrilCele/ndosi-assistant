@@ -1,4 +1,5 @@
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 from docx import Document
 from pypdf import PdfReader
@@ -13,6 +14,70 @@ MAX_FILE_SIZES = {
 
 MAX_EXTRACTED_CHARACTERS = 300_000
 MIN_EXTRACTED_CHARACTERS = 20
+
+MAX_DOCX_ARCHIVE_ENTRIES = 2000
+MAX_DOCX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
+MAX_DOCX_ENTRY_BYTES = 25 * 1024 * 1024
+MAX_DOCX_COMPRESSION_RATIO = 200
+
+
+def validate_docx_archive(uploaded_file):
+    """Reject malformed or suspiciously large DOCX ZIP archives."""
+    try:
+        uploaded_file.seek(0)
+
+        with ZipFile(uploaded_file) as archive:
+            entries = archive.infolist()
+
+            if len(entries) > MAX_DOCX_ARCHIVE_ENTRIES:
+                raise serializers.ValidationError({
+                    "file": "This DOCX contains too many archive entries."
+                })
+
+            total_uncompressed = 0
+
+            for entry in entries:
+                if entry.is_dir():
+                    continue
+
+                if entry.file_size > MAX_DOCX_ENTRY_BYTES:
+                    raise serializers.ValidationError({
+                        "file": "A DOCX archive component exceeds the allowed size."
+                    })
+
+                total_uncompressed += entry.file_size
+
+                if total_uncompressed > MAX_DOCX_UNCOMPRESSED_BYTES:
+                    raise serializers.ValidationError({
+                        "file": "The DOCX expands beyond the allowed size."
+                    })
+
+                if (
+                    entry.file_size > 1024 * 1024
+                    and entry.file_size / max(entry.compress_size, 1)
+                    > MAX_DOCX_COMPRESSION_RATIO
+                ):
+                    raise serializers.ValidationError({
+                        "file": "The DOCX has a suspicious compression ratio."
+                    })
+
+            required = {
+                "[Content_Types].xml",
+                "word/document.xml",
+            }
+            if not required.issubset(set(archive.namelist())):
+                raise serializers.ValidationError({
+                    "file": "This is not a valid DOCX document."
+                })
+
+    except serializers.ValidationError:
+        raise
+    except (BadZipFile, OSError, ValueError):
+        raise serializers.ValidationError({
+            "file": "The DOCX archive is invalid or corrupted."
+        })
+    finally:
+        uploaded_file.seek(0)
 
 
 def extract_document(uploaded_file: object) -> tuple[str, str]:
@@ -68,6 +133,7 @@ def extract_document(uploaded_file: object) -> tuple[str, str]:
             extracted_text = "\n\n".join(pages)
 
         elif extension == ".docx":
+            validate_docx_archive(uploaded_file)
             document = Document(uploaded_file)
 
             content_blocks = []

@@ -41,3 +41,172 @@ a {
   background: #e4dfff;
   color: #4435a8;
 }
+
+
+/* Ndosi Assistant appearance and personalisation */
+:root {
+  --accent: #7765e9;
+  --accent-soft: #f1efff;
+  --accent-strong: #6248cf;
+}
+
+:root[data-accent="blue"] {
+  --accent: #3478e5;
+  --accent-soft: #edf4ff;
+  --accent-strong: #245fc2;
+}
+:root[data-accent="emerald"] {
+  --accent: #159b72;
+  --accent-soft: #e9f8f1;
+  --accent-strong: #087a57;
+}
+:root[data-accent="rose"] {
+  --accent: #e05278;
+  --accent-soft: #fff0f3;
+  --accent-strong: #c63760;
+}
+:root[data-accent="amber"] {
+  --accent: #d68a20;
+  --accent-soft: #fff6e7;
+  --accent-strong: #a9670d;
+}
+
+/* Personalised accent colours */
+:root[class] {
+  accent-color: var(--accent);
+}
+:root[data-accent] [class*="bg-violet-500"],
+:root[data-accent] [class*="bg-violet-600"],
+:root[data-accent] [class*="bg-[#7157df]"] {
+  background-color: var(--accent);
+}
+:root[data-accent] [class*="text-violet-700"],
+:root[data-accent] [class*="text-violet-600"] {
+  color: var(--accent);
+}
+:root[data-accent] [class*="border-violet-500"],
+:root[data-accent] [class*="border-violet-400"] {
+  border-color: var(--accent);
+}
+:root[data-accent] [class*="ring-violet-"] {
+  --tw-ring-color: var(--accent);
+}
+:root[data-accent] ::selection {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+/* Dark appearance: shared workspace surfaces */
+:root[data-theme="dark"] {
+  --background: #101321;
+  --foreground: #e8eaf3;
+  --border: #303449;
+  --accent-soft: #292443;
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] body {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+:root[data-theme="dark"] main {
+  color: var(--foreground);
+}
+
+:root[data-theme="dark"] [class*="bg-white"],
+:root[data-theme="dark"] [class*="bg-[#fcfcfe]"],
+:root[data-theme="dark"] [class*="bg-[#f7f8fc]"],
+:root[data-theme="dark"] [class*="bg-slate-50"],
+:root[data-theme="dark"] [class*="bg-slate-100"] {
+  background-color: #191e30;
+}
+
+:root[data-theme="dark"] [class*="border-slate-100"],
+:root[data-theme="dark"] [class*="border-slate-200"],
+:root[data-theme="dark"] [class*="border-[#e9e8f4]"],
+:root[data-theme="dark"] [class*="border-[#e9ebf2]"] {
+  border-color: #30364b;
+}
+
+:root[data-theme="dark"] [class*="text-[#19182d]"],
+:root[data-theme="dark"] [class*="text-[#17192e]"],
+:root[data-theme="dark"] [class*="text-slate-900"],
+:root[data-theme="dark"] [class*="text-slate-800"],
+:root[data-theme="dark"] [class*="text-slate-700"] {
+  color: #e8eaf3;
+}
+
+:root[data-theme="dark"] [class*="text-slate-600"],
+:root[data-theme="dark"] [class*="text-slate-500"] {
+  color: #aab1c5;
+}
+
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+  background-color: #151a2b;
+  color: #e8eaf3;
+  border-color: #3a4056;
+}
+
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+  color: #8992aa;
+}
+
+:root[data-theme="dark"] [class*="hover:bg-slate-50"]:hover,
+:root[data-theme="dark"] [class*="hover:bg-slate-100"]:hover,
+:root[data-theme="dark"] [class*="hover:bg-white"]:hover {
+  background-color: #252b40;
+}
+
+:root[data-theme="dark"] [class*="bg-violet-50"],
+:root[data-theme="dark"] [class*="bg-indigo-50"],
+:root[data-theme="dark"] [class*="bg-emerald-50"],
+:root[data-theme="dark"] [class*="bg-rose-50"],
+:root[data-theme="dark"] [class*="bg-amber-50"] {
+  background-color: #292443;
+}
+
+:root[data-theme="dark"] [class*="text-violet-700"],
+:root[data-theme="dark"] [class*="text-violet-600"],
+:root[data-theme="dark"] [class*="text-indigo-700"] {
+  color: #c2b8ff;
+}
+
+:root[data-theme="dark"] [class*="border-violet-100"],
+:root[data-theme="dark"] [class*="border-violet-200"] {
+  border-color: #494064;
+}
+
+:root[data-theme="dark"] header {
+  background-color: rgb(21 26 43 / 94%);
+  border-color: #30364b;
+}
+
+:root[data-theme="dark"] details summary {
+  color: #c2b8ff;
+}
+
+:root[data-theme="dark"] ::selection {
+  background: #51458b;
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Consistent keyboard focus visibility */
+:focus-visible {
+  outline: 2px solid #6366f1;
+  outline-offset: 3px;
+}
