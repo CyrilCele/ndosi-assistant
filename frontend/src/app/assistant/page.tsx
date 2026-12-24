@@ -73,7 +73,7 @@ export default function AssistantPage() {
 
   return (
     <AppShell title="Assistant">
-      <div className="mx-auto max-w-5xl space-y-7 px-4 py-7 sm:px-6 lg:px-8 lg:py-10">
+      <div className="mx-auto max-w-7xl space-y-8 px-5 py-7 sm:px-8 lg:px-10 lg:py-10">
         <section className="relative overflow-hidden rounded-3xl bg-[#19172f] px-6 py-8 text-white shadow-[0_12px_35px_rgba(25,23,47,0.12)] sm:px-9 sm:py-10">
           <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-violet-500/20 blur-3xl" />
           <div className="relative">

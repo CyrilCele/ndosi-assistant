@@ -4,8 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import LogoutButton from "@/components/logout-button";
-import { useState } from "react";
-import { useTheme, type Appearance, type Accent } from "@/components/theme-provider";
 
 const navigation = [
   { href: "/", label: "Overview", icon: "overview" },
@@ -115,8 +113,6 @@ export default function AppShell({
   title: string;
 }) {
   const pathname = usePathname();
-  const { appearance, accent, setAppearance, setAccent } = useTheme();
-  const [themeOpen, setThemeOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#f7f8fc]">
@@ -217,94 +213,6 @@ export default function AppShell({
                 <span className="text-[11px] font-medium text-slate-500">
                   Workspace active
                 </span>
-              </div>
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setThemeOpen((open) => !open)}
-                  aria-expanded={themeOpen}
-                  aria-controls="theme-settings"
-                  aria-label="Open appearance and personalisation settings"
-                  title="Appearance and personalisation"
-                  className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50"
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3.5" />
-                    <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-                  </svg>
-                  <span className="hidden sm:inline">Appearance</span>
-                </button>
-
-                {themeOpen && (
-                  <div
-                    id="theme-settings"
-                    className="absolute right-0 top-12 z-50 w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl"
-                  >
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-sm font-bold text-slate-900">Personalise workspace</h2>
-                      <button
-                        type="button"
-                        onClick={() => setThemeOpen(false)}
-                        aria-label="Close appearance settings"
-                        className="rounded-lg px-2 py-1 text-lg text-slate-400 hover:bg-slate-100"
-                      >
-                        ×
-                      </button>
-                    </div>
-
-                    <p className="mt-4 text-xs font-semibold text-slate-500">APPEARANCE</p>
-                    <div className="mt-2 grid grid-cols-3 gap-2">
-                      {([
-                        ["light", "Light", "☀"],
-                        ["dark", "Dark", "☾"],
-                        ["system", "System", "◐"],
-                      ] as const).map(([value, label, icon]) => (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={appearance === value}
-                          onClick={() => setAppearance(value as Appearance)}
-                          className={`rounded-xl border px-2 py-3 text-xs font-semibold transition ${
-                            appearance === value
-                              ? "border-violet-500 bg-violet-50 text-violet-700"
-                              : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          <span className="mb-1 block text-lg" aria-hidden="true">{icon}</span>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-
-                    <p className="mt-5 text-xs font-semibold text-slate-500">ACCENT COLOUR</p>
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      {([
-                        ["violet", "#7765e9", "Violet"],
-                        ["blue", "#3478e5", "Blue"],
-                        ["emerald", "#159b72", "Emerald"],
-                        ["rose", "#e05278", "Rose"],
-                        ["amber", "#d68a20", "Amber"],
-                      ] as const).map(([value, colour, label]) => (
-                        <button
-                          key={value}
-                          type="button"
-                          onClick={() => setAccent(value as Accent)}
-                          aria-label={`${label} accent colour`}
-                          aria-pressed={accent === value}
-                          title={label}
-                          className={`flex h-9 w-9 items-center justify-center rounded-full border-2 transition ${
-                            accent === value ? "border-slate-900 scale-110" : "border-transparent hover:scale-110"
-                          }`}
-                        >
-                          <span className="h-6 w-6 rounded-full" style={{ backgroundColor: colour }} />
-                        </button>
-                      ))}
-                    </div>
-                    <p className="mt-4 text-[11px] leading-5 text-slate-400">
-                      Your preferences are saved in this browser and apply throughout your workspace.
-                    </p>
-                  </div>
-                )}
               </div>
               <span className="hidden h-9 w-9 items-center justify-center rounded-xl border border-violet-100 bg-gradient-to-br from-violet-50 to-indigo-50 text-sm font-bold text-violet-700 sm:flex">
                 N
