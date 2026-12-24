@@ -7,3 +7,8 @@ class ProcessNoteSerializer(serializers.Serializer):
         min_length=20,
         max_length=50000,
     )
+
+
+class UploadDocumentSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=255)
+    file = serializers.FileField()

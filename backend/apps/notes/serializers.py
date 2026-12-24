@@ -11,6 +11,8 @@ class NoteSerializer(serializers.ModelSerializer):
             "id",
             "title",
             "original_content",
+            "source_type",
+            "source_filename",
             "summary",
             "decisions",
             "suggested_tasks",
@@ -21,6 +23,8 @@ class NoteSerializer(serializers.ModelSerializer):
 
         read_only_fields = [
             "id",
+            "source_type",
+            "source_filename",
             "summary",
             "decisions",
             "suggested_tasks",

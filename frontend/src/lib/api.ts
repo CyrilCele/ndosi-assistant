@@ -16,22 +16,43 @@ type AuthResponse = {
 
 let refreshPromise: Promise<string> | null = null;
 
-function getErrorMessage(data: unknown): string {
-  if (typeof data !== "object" || data === null) {
-    return "Something went wrong. Please try again.";
+function firstErrorMessage(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) {
+    return value;
   }
 
-  const payload = data as {
-    detail?: string;
-    error?: string;
-    non_field_errors?: string[];
-  };
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const message = firstErrorMessage(item);
+      if (message) return message;
+    }
+  }
+
+  if (typeof value === "object" && value !== null) {
+    for (const item of Object.values(value)) {
+      const message = firstErrorMessage(item);
+      if (message) return message;
+    }
+  }
+
+  return null;
+}
+
+function getErrorMessage(data: unknown): string {
+  const fallback = "Something went wrong. Please try again.";
+
+  if (typeof data !== "object" || data === null) {
+    return fallback;
+  }
+
+  const payload = data as Record<string, unknown>;
 
   return (
-    payload.detail ||
-    payload.error ||
-    payload.non_field_errors?.[0] ||
-    "Something went wrong. Please try again."
+    firstErrorMessage(payload.detail) ??
+    firstErrorMessage(payload.error) ??
+    firstErrorMessage(payload.non_field_errors) ??
+    firstErrorMessage(payload) ??
+    fallback
   );
 }
 
