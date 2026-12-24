@@ -302,10 +302,14 @@ export default function NotesLibrary({
     setMessage("");
 
     try {
+      const validRelatedIds = note.related_notes.filter(
+        (id) => notes.some((item) => item.id === id),
+      );
+
       await apiRequest(`/notes/${note.id}/`, {
         method: "PATCH",
         body: JSON.stringify({
-          related_notes: [...note.related_notes, relatedId],
+          related_notes: [...validRelatedIds, relatedId],
         }),
       });
 
@@ -328,12 +332,16 @@ export default function NotesLibrary({
     setMessage("");
 
     try {
+      const validRelatedIds = note.related_notes.filter(
+        (id) =>
+          id !== relatedId &&
+          notes.some((item) => item.id === id),
+      );
+
       await apiRequest(`/notes/${note.id}/`, {
         method: "PATCH",
         body: JSON.stringify({
-          related_notes: note.related_notes.filter(
-            (id) => id !== relatedId,
-          ),
+          related_notes: validRelatedIds,
         }),
       });
 

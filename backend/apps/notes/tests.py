@@ -102,6 +102,67 @@ class NotesAPITests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
 
+    def test_related_notes_response_includes_owned_notes_only(self):
+        own_related = Note.objects.create(
+            user=self.user,
+            title="My related note",
+            original_content="Related content.",
+        )
+        other_related = Note.objects.create(
+            user=self.other_user,
+            title="Another user's note",
+            original_content="Private related content.",
+        )
+
+        # Simulate a legacy relationship that should never be exposed.
+        self.note.related_notes.add(own_related, other_related)
+
+        response = self.client.get(
+            reverse("notes-detail", kwargs={"pk": self.note.id})
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data["related_notes"],
+            [own_related.id],
+        )
+        self.assertNotIn(other_related.id, response.data["related_notes"])
+
+    def test_user_can_link_their_own_notes(self):
+        related = Note.objects.create(
+            user=self.user,
+            title="Related project note",
+            original_content="More project details.",
+        )
+
+        response = self.client.patch(
+            reverse("notes-detail", kwargs={"pk": self.note.id}),
+            {"related_notes": [related.id]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["related_notes"], [related.id])
+        self.assertTrue(self.note.related_notes.filter(pk=related.id).exists())
+
+    def test_user_cannot_link_another_users_note(self):
+        other_related = Note.objects.create(
+            user=self.other_user,
+            title="Private related note",
+            original_content="Private content.",
+        )
+
+        response = self.client.patch(
+            reverse("notes-detail", kwargs={"pk": self.note.id}),
+            {"related_notes": [other_related.id]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(
+            self.note.related_notes.filter(pk=other_related.id).exists()
+        )
+
     def test_user_can_delete_their_own_note(self):
         response = self.client.delete(
             reverse("notes-detail", kwargs={"pk": self.note.id})

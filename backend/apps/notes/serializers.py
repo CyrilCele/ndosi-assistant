@@ -58,7 +58,7 @@ class NoteSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
     related_notes = serializers.PrimaryKeyRelatedField(
-        queryset=Note.objects.none(),
+        queryset=Note.objects.all(),
         many=True,
         required=False,
     )
@@ -117,18 +117,40 @@ class NoteSerializer(serializers.ModelSerializer):
             self.fields["project"].queryset = NoteProject.objects.filter(
                 user=user
             )
-            self.fields["related_notes"].queryset = Note.objects.filter(
-                user=user
+    def validate_related_notes(self, notes):
+        request = self.context.get("request")
+        owner_id = (
+            self.instance.user_id
+            if isinstance(self.instance, Note)
+            else request.user.pk if request is not None else None
+        )
+
+        if any(note.user_id != owner_id for note in notes):
+            raise serializers.ValidationError(
+                "You can only link notes that belong to your account."
             )
 
-    def validate_related_notes(self, notes):
-        if self.instance and any(
+        if isinstance(self.instance, Note) and any(
             note.pk == self.instance.pk for note in notes
         ):
             raise serializers.ValidationError(
                 "A note cannot be linked to itself."
             )
+
         return notes
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+
+        if request is not None and request.user.is_authenticated:
+            data["related_notes"] = list(
+                instance.related_notes.filter(
+                    user=request.user
+                ).values_list("pk", flat=True)
+            )
+
+        return data
 
 
 class SuggestedTaskApprovalSerializer(serializers.Serializer):

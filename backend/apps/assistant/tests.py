@@ -86,3 +86,92 @@ class AssistantSourceExcerptTests(SimpleTestCase):
         )
 
         self.assertEqual(result, "Meeting notes about delivery")
+
+
+class AssistantSuggestedTaskContextTests(SimpleTestCase):
+    def test_all_unapproved_suggestions_are_included_with_evidence(self):
+        from apps.assistant.services import _suggested_task_records
+
+        note = SimpleNamespace(
+            suggested_tasks=[
+                {
+                    "title": "Prepare the technical report",
+                    "owner": "Zwelakhe",
+                    "due_date": "2026-12-28",
+                    "priority": "high",
+                    "source_excerpt": "Zwelakhe will prepare the technical report.",
+                },
+                {
+                    "title": "Complete the budget review",
+                    "owner": "Cyril",
+                    "due_date": "2026-12-29",
+                    "priority": "medium",
+                    "source_excerpt": "Cyril will complete the budget review.",
+                },
+                {
+                    "title": "Contact the supplier",
+                    "owner": "Regina",
+                    "due_date": None,
+                    "priority": "medium",
+                    "source_excerpt": "Regina must contact the supplier.",
+                },
+                {
+                    "title": "Submit the research findings",
+                    "owner": "Maliba",
+                    "due_date": "2026-12-30",
+                    "priority": "urgent",
+                    "source_excerpt": "Maliba will submit the research findings.",
+                },
+            ],
+        )
+
+        records = _suggested_task_records(note)
+
+        self.assertEqual(len(records), 4)
+        self.assertEqual(
+            [item["owner"] for item in records],
+            ["Zwelakhe", "Cyril", "Regina", "Maliba"],
+        )
+        self.assertTrue(all(
+            item["approval_state"] == "unapproved_suggestion"
+            for item in records
+        ))
+        self.assertTrue(all(
+            "source_excerpt" in item and item["source_excerpt"]
+            for item in records
+        ))
+        self.assertTrue(all(
+            "status" not in item
+            for item in records
+        ))
+
+    def test_invalid_suggestion_entries_are_ignored(self):
+        from apps.assistant.services import _suggested_task_records
+
+        note = SimpleNamespace(
+            suggested_tasks=[
+                None,
+                "invalid entry",
+                {"title": "Valid assignment", "owner": None},
+            ],
+        )
+
+        records = _suggested_task_records(note)
+
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["title"], "Valid assignment")
+
+    def test_progress_prompt_distinguishes_suggestions_from_task_status(self):
+        from apps.assistant.services import _build_prompt
+
+        prompt = _build_prompt(
+            "Give me a progress report.",
+            {
+                "notes": [],
+                "tasks": [],
+            },
+        )
+
+        self.assertIn("unapproved suggestions", prompt)
+        self.assertIn("execution status is unknown", prompt)
+        self.assertIn("Saved workspace tasks are the only authoritative source", prompt)

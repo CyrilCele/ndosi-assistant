@@ -58,7 +58,11 @@ def process_note(
 
             task.source_excerpt = matched_excerpt
 
-            if task.owner and task.owner.casefold() not in content.casefold():
+            if task.owner and not re.search(
+                rf"(?<!\w){re.escape(task.owner)}(?!\w)",
+                matched_excerpt,
+                flags=re.IGNORECASE,
+            ):
                 task.owner = None
 
             verified_tasks.append(task)

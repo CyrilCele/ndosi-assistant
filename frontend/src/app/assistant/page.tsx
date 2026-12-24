@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import AppShell from "@/components/app-shell";
 import { apiRequest } from "@/lib/api";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 type AssistantSource = {
   note_id: number;
@@ -32,12 +34,12 @@ export default function AssistantPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function askQuestion(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const trimmedQuestion = question.trim();
+  async function submitQuestion(value: string) {
+    const trimmedQuestion = value.trim();
 
     if (trimmedQuestion.length < 3 || loading) return;
+
+    setQuestion(trimmedQuestion);
 
     setLoading(true);
     setError("");
@@ -62,6 +64,11 @@ export default function AssistantPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function askQuestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await submitQuestion(question);
   }
 
   return (
@@ -141,7 +148,7 @@ export default function AssistantPage() {
                     key={example}
                     type="button"
                     disabled={loading}
-                    onClick={() => setQuestion(example)}
+                    onClick={() => void submitQuestion(example)}
                     className="rounded-xl border border-slate-200 px-3 py-3 text-left text-xs leading-5 text-slate-600 transition hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-50"
                   >
                     {example}
@@ -188,8 +195,27 @@ export default function AssistantPage() {
                 </div>
               ) : response ? (
                 <>
-                  <div className="whitespace-pre-wrap text-[14px] leading-8 text-slate-700">
-                    {response.answer}
+                  <div
+                    className="
+                      text-[14px] leading-8 text-slate-700
+                      [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold
+                      [&_h2]:mb-3 [&_h2]:text-lg [&_h2]:font-semibold
+                      [&_h3]:font-semibold
+                      [&_p]:mb-3
+                      [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6
+                      [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6
+                      [&_li]:my-1 [&_strong]:font-semibold
+                      [&_blockquote]:my-3 [&_blockquote]:border-l-2
+                      [&_blockquote]:border-violet-300 [&_blockquote]:pl-4
+                      [&_table]:w-full [&_table]:border-collapse
+                      [&_td]:border [&_td]:border-slate-200 [&_td]:p-2
+                      [&_th]:border [&_th]:border-slate-200 [&_th]:p-2
+                      [&_hr]:my-4
+                    "
+                  >
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      {response.answer}
+                    </ReactMarkdown>
                   </div>
 
                   {response.sources.length > 0 && (

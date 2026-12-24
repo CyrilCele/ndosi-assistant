@@ -96,6 +96,36 @@ class ProcessNoteAPITests(APITestCase):
         )
 
     @patch("apps.ai_processing.views.extract_note_content")
+    def test_partial_owner_name_match_is_rejected(self, mock_extract):
+        source = "Annabelle will prepare the project proposal."
+
+        mock_extract.return_value = AIExtractionResult(
+            summary="A proposal was assigned.",
+            decisions=[],
+            suggested_tasks=[
+                SuggestedTask(
+                    title="Prepare the project proposal",
+                    owner="Ann",
+                    source_excerpt=source,
+                ),
+            ],
+        )
+
+        response = self.client.post(
+            self.url,
+            {
+                "title": "Team meeting",
+                "original_content": source,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(response.data["suggested_tasks"]), 1)
+        self.assertIsNone(response.data["suggested_tasks"][0]["owner"])
+        self.assertEqual(Task.objects.count(), 0)
+
+    @patch("apps.ai_processing.views.extract_note_content")
     def test_unverifiable_task_is_discarded_without_failing_note(self, mock_extract):
         result = self.make_result()
         result.suggested_tasks[0].source_excerpt = "This text is not in the note."
@@ -150,6 +180,79 @@ class ProcessNoteAPITests(APITestCase):
             response.data["suggested_tasks"][0]["source_excerpt"],
             "Thabo will prepare the project proposal",
         )
+
+    @patch("apps.ai_processing.views.extract_note_content")
+    def test_all_four_explicit_assignments_are_preserved(self, mock_extract):
+        assignments = [
+            ("Zwelakhe", "Investigate technical feasibility"),
+            ("Nkululeko Cyril Cele", "Investigate existing solutions"),
+            ("Regina", "Investigate healthcare workflows"),
+            ("Maliba", "Prepare stakeholder findings"),
+        ]
+
+        source = "\\n".join(
+            f"{owner} will {action} by January 4."
+            for owner, action in assignments
+        )
+
+        mock_extract.return_value = AIExtractionResult(
+            summary="Four individual research assignments were agreed.",
+            decisions=[],
+            suggested_tasks=[
+                SuggestedTask(
+                    title=action,
+                    owner=owner,
+                    source_excerpt=f"{owner} will {action}",
+                )
+                for owner, action in assignments
+            ],
+        )
+
+        response = self.client.post(
+            self.url,
+            {"title": "Strata AI research assignments",
+             "original_content": source},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(response.data["suggested_tasks"]), 4)
+        self.assertEqual(
+            [task["owner"] for task in response.data["suggested_tasks"]],
+            [owner for owner, _ in assignments],
+        )
+        self.assertEqual(Task.objects.count(), 0)
+
+
+    @patch("apps.ai_processing.views.extract_note_content")
+    def test_owner_must_be_supported_by_the_task_excerpt(self, mock_extract):
+        mock_extract.return_value = AIExtractionResult(
+            summary="The team discussed project work.",
+            decisions=[],
+            suggested_tasks=[
+                SuggestedTask(
+                    title="Prepare the project proposal",
+                    owner="Ann",
+                    source_excerpt="prepare the project proposal",
+                ),
+            ],
+        )
+
+        response = self.client.post(
+            self.url,
+            {
+                "title": "Team meeting",
+                "original_content": (
+                    "Ann attended the meeting. "
+                    "The team will prepare the project proposal during planning."
+                ),
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(len(response.data["suggested_tasks"]), 1)
+        self.assertIsNone(response.data["suggested_tasks"][0]["owner"])
 
     @patch("apps.ai_processing.views.extract_note_content")
     def test_gemini_error_is_handled(self, mock_extract):
